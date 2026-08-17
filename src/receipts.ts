@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -41,22 +42,29 @@ export async function writeReceipt(
 
   writeFileSync(temporaryPath, `${JSON.stringify(receipt)}\n`);
   chmodSync(temporaryPath, 0o600);
-  execFileSync(
-    "/bin/sync",
-    [process.platform === "linux" ? "-d" : "-f", temporaryPath],
-    {
-      encoding: "utf8",
-      stdio: ["ignore", "ignore", "pipe"],
-    },
-  );
+  // Best-effort durability flush: missing sync (or sync errors) must never
+  // fail a receipt write on NixOS/minimal/nonstandard PATH layouts.
   try {
-    execFileSync("/bin/ln", [temporaryPath, path], {
+    execFileSync(
+      "sync",
+      [process.platform === "linux" ? "-d" : "-f", temporaryPath],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
+  } catch {
+    // continue without flush
+  }
+  try {
+    execFileSync("ln", [temporaryPath, path], {
       encoding: "utf8",
       stdio: ["ignore", "ignore", "pipe"],
     });
-  } catch (error) {
+  } catch {
     if (!existsSync(path)) {
-      throw error;
+      // ln missing or hardlink failed with no destination — atomic same-dir fallback.
+      renameSync(temporaryPath, path);
     }
   } finally {
     if (existsSync(temporaryPath)) {
