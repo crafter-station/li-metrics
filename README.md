@@ -100,8 +100,14 @@ view. Per-post detail values are lifetime snapshots. Capture consistent
 checkpoints before drawing causal conclusions because LinkedIn can revise
 metrics after publication.
 
-English and Spanish LinkedIn interfaces are supported. Other interface
-languages fail explicitly instead of writing incomplete receipts.
+English and Spanish LinkedIn interfaces are supported. If the expected
+headings never appear, the browser can time out waiting for the detail page.
+If the page is ready but none of the three main metrics can be parsed, the
+provider rejects the capture instead of returning a partial receipt:
+
+```text
+Unsupported LinkedIn analytics labels; supported locales: en, es
+```
 
 XLSX imports are bounded to 25 MB compressed, 100 MB uncompressed, 1,000 ZIP
 entries, and 10,000 worksheet rows.
